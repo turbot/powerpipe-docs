@@ -1,0 +1,36 @@
+name: Trigger Vercel deploy (prod)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  trigger-vercel-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel deploy
+        run: |
+          curl -X POST ${{ secrets.VERCEL_DEPLOY_LINK_PROD }}
+
+  update-search-records:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create a token for the Turbot Web Builds app
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.WEB_BUILDS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.WEB_BUILDS_APP_PRIVATE_KEY }}
+          owner: turbot
+          repositories: powerpipe.io
+
+      - name: Trigger search records update in powerpipe.io
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          default_branch="$(gh api repos/turbot/powerpipe.io --jq .default_branch)"
+          gh workflow run update-search-records.yml -R turbot/powerpipe.io --ref "$default_branch"
